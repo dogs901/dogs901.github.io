@@ -5,10 +5,307 @@
 <title>Dogs 901</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
+*{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:grid;place-items:center;box-sizing:border-box;padding:24px;background:linear-gradient(#0b3d91 0 72%,#f47a1f 72%)}
-h1{margin:0;color:#fff;font:800 clamp(40px,9vw,104px)/1.05 "Trebuchet MS",Arial,sans-serif;text-align:center;text-wrap:balance}
+body{display:grid;grid-template-rows:auto 1fr;background:linear-gradient(#0b3d91 0 72%,#f47a1f 72%);color:#13233f;font:17px/1.5 "Trebuchet MS",Arial,sans-serif}
+header{display:flex;justify-content:flex-end;padding:18px 24px}
+main{display:grid;place-items:center;padding:0 24px 90px}
+h1{margin:0;color:#fff;font-weight:800;font-size:clamp(40px,9vw,104px);line-height:1.05;text-align:center;text-wrap:balance}
+button{min-height:46px;padding:10px 20px;border:2px solid #0b3d91;border-radius:8px;background:#0b3d91;color:#fff;font:700 16px "Trebuchet MS",Arial,sans-serif;cursor:pointer}
+button:hover{background:#082c69}button:disabled{opacity:.55;cursor:default}
+button.plain{background:#fff;color:#0b3d91}button.plain:hover{background:#e8effb}
+header button{background:#fff;color:#0b3d91;border-color:#fff}header button:hover{background:#ffe3cd}
+:focus-visible{outline:3px solid #f47a1f;outline-offset:2px}
+dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:14px;color:inherit;background:#fff;overflow:auto}
+dialog::backdrop{background:#04142fcc}
+.top{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:#fff;border-bottom:4px solid #f47a1f}
+h2{margin:0;font-size:24px;line-height:1.2}.body{padding:20px 22px 24px}.body p{margin:0 0 14px}
+label{display:block;margin:0 0 14px;font-weight:700}
+input:not([type=checkbox]){display:block;width:100%;min-height:46px;margin-top:5px;padding:9px 12px;border:2px solid #7486a5;border-radius:8px;background:#fff;color:inherit;font:16px Arial,sans-serif}
+.terms{height:270px;overflow:auto;margin:0 0 16px;padding:14px 16px;border:2px solid #7486a5;border-radius:8px;background:#f5f8fd;font:15px/1.5 Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.check{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:8px;background:#fff0e4}
+.check input{flex:none;width:24px;height:24px;margin:1px 0 0;accent-color:#0b3d91}
+.sig{margin-bottom:14px}.sig b{display:block;margin-bottom:5px}
+canvas,.signed{display:block;width:100%;height:150px;border:2px dashed #0b3d91;border-radius:8px;background:#fff}
+canvas{touch-action:none;cursor:crosshair}.signed{object-fit:contain}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.msg{min-height:1.5em;margin:12px 0 0!important;font-weight:700;color:#a51d12}.msg.ok{color:#17692f}
+[hidden]{display:none!important}
 </style>
 </head>
-<body><h1>Welcome to Dogs 901</h1></body>
+<body>
+<header><button id="open" type="button">Log in or sign up</button></header>
+<main><h1>Welcome to Dogs 901</h1></main>
+
+<dialog id="box" aria-labelledby="title">
+<div class="top"><h2 id="title">Your account</h2><button class="plain" id="close" type="button">Close</button></div>
+<div class="body">
+
+<p id="test" hidden style="padding:10px 12px;border-radius:8px;background:#ffe08a"><strong>Test mode.</strong> Nothing is sent to Dogs 901. What you enter is saved only in this browser. Don’t use a real password.</p>
+
+<section id="v-soon"><p>Dogs 901 accounts are opening soon. Please check back.</p></section>
+
+<section id="v-login" hidden><form id="login">
+<label>Email<input id="l-email" type="email" autocomplete="username" required></label>
+<label>Password<input id="l-pass" type="password" autocomplete="current-password" required></label>
+<div class="row"><button>Log in</button><button class="plain" type="button" id="forgot">Forgot password</button></div></form>
+<p style="margin-top:24px">New to Dogs 901? You’ll read and sign our care agreement first, then create your account.</p>
+<button class="plain" type="button" id="go-sign">Sign up</button></section>
+
+<section id="v-sign" hidden><form id="sign">
+<p>Please read the whole agreement. You need to sign it before you can use an account.</p>
+<div class="terms" id="terms" tabindex="0" role="region" aria-label="Care agreement"></div>
+<label class="check"><input id="agree" type="checkbox" required><span>I understand this contract to its fullest extent, and I agree that I am over the age of 18.</span></label>
+<label>Full legal name<input id="name" autocomplete="name" minlength="3" maxlength="100" required></label>
+<div class="sig"><b id="sig-l">Your e-signature</b><canvas id="pad" role="img" aria-labelledby="sig-l"></canvas>
+<div class="row"><button class="plain" type="button" id="clear">Clear</button><button class="plain" type="button" id="typed">Sign with my typed name</button></div></div>
+<button>Sign and continue</button></form></section>
+
+<section id="v-create" hidden><form id="create">
+<p>Agreement signed. Now create your login to save it.</p>
+<label>Email<input id="c-email" type="email" autocomplete="username" required></label>
+<label>Password (at least 8 characters)<input id="c-pass" type="password" autocomplete="new-password" minlength="8" required></label>
+<div class="row"><button>Create my account</button><button class="plain" type="button" id="back">Back to agreement</button></div></form></section>
+
+<section id="v-account" hidden>
+<p><strong id="a-name"></strong><br><span id="a-email"></span></p><p id="a-date"></p>
+<img class="signed" id="a-sig" alt="Your signature">
+<div class="row"><button type="button" id="copy">Download signed agreement</button><button class="plain logout" type="button">Log out</button></div></section>
+
+<button class="plain logout" id="out2" type="button" hidden style="margin-top:12px">Log out</button>
+<p class="msg" id="msg" role="status"></p>
+</div></dialog>
+
+<script type="module">
+/* ---------- Paste your Firebase settings between the quotes. While they are empty, the site runs in test mode. ---------- */
+const firebaseConfig = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  appId: ""
+};
+
+/* ---------- The agreement. If you change the wording, change VERSION too. ---------- */
+const VERSION = "2026-12-27";
+const TERMS = `DOGS 901 CARE AGREEMENT AND RELEASE OF LIABILITY
+
+Please read carefully. By signing, you give up certain legal rights, including the right to sue in many situations.
+
+1. Who this covers. This agreement is between you, the dog owner or the owner's authorized agent, and Dogs 901, including its owner, employees, helpers and agents ("Dogs 901"). It covers every dog you leave with Dogs 901 and all care provided, now and in the future, including daytime care, overnight stays, visits, walks and transportation ("Care").
+
+2. Risks you accept. You understand that caring for dogs involves risks that cannot be fully prevented. These include illness, parasites, injury, bites, fights or rough play with other animals, escape, loss, theft, allergic reactions, accidents, worsening of existing conditions, and death. You choose Care knowing these risks and voluntarily accept them.
+
+3. Release of liability. By signing this agreement, I hereby agree that Dogs 901 is not responsible for anything that may happen to my dog while in their care. To the fullest extent permitted by law, I release Dogs 901 from all claims, losses, costs and damages arising from Care, INCLUDING THOSE CAUSED BY THE ORDINARY NEGLIGENCE OF DOGS 901.
+
+4. What is not released. This agreement does not release liability that the law does not allow to be released, such as liability for gross negligence, recklessness or intentional wrongdoing where applicable.
+
+5. Your promises about your dog. You confirm that you own the dog or have authority to sign for it; that its vaccinations required by law are current; and that you have told, and will keep telling, Dogs 901 about any illness, injury, medication, allergy, special need, or history of biting, aggression or escape.
+
+6. Veterinary care. If your dog appears ill or injured, Dogs 901 will make a reasonable effort to contact you. If you cannot be reached in time, you authorize Dogs 901 to seek veterinary care it reasonably believes is needed. You are responsible for all veterinary and related costs.
+
+7. Harm caused by your dog. To the fullest extent permitted by law, you are responsible for injury or damage your dog causes to people, animals or property, and you will reimburse Dogs 901 for resulting claims and reasonable costs, except to the extent caused by Dogs 901's gross negligence or intentional wrongdoing.
+
+8. Belongings. Dogs 901 is not responsible for lost, damaged or worn items left with your dog.
+
+9. Electronic signature. You agree to sign and receive this agreement electronically, and that your electronic signature has the same effect as one on paper. You can download a copy from your account. You may instead ask Dogs 901 for a paper agreement before signing. To view and keep a copy, you need a current web browser and a way to save files.
+
+10. General terms. This agreement stays in effect for all future Care unless replaced or ended in writing. Ending it does not affect Care already provided. Tennessee law governs it. If any part cannot be enforced, the rest remains in effect. This is the full agreement about the subjects it covers.
+
+By signing, I confirm that I have read this agreement, had the chance to ask questions and seek legal advice, understand it, and sign it voluntarily.`;
+
+const $ = id => document.getElementById(id);
+const box = $("box"), pad = $("pad"), ctx = pad.getContext("2d");
+let user = null, record = null, pending = null, busy = false, inked = false, fb = null;
+
+const say = (t, ok) => { $("msg").textContent = t || ""; $("msg").classList.toggle("ok", !!ok); };
+const titles = { soon: "Your account", login: "Log in or sign up", sign: "Care agreement", create: "Create your account", account: "Your account" };
+function show(v) {
+  for (const k in titles) $("v-" + k).hidden = k !== v;
+  $("title").textContent = titles[v];
+  $("out2").hidden = !(user && v === "sign");
+  say("");
+  box.scrollTop = 0;
+  if (v === "sign") sizePad();
+}
+function home() { show(!fb ? "soon" : !user ? "login" : record ? "account" : "sign"); }
+
+/* Signature box */
+function sizePad() {
+  if (!box.open || !pad.clientWidth || pad.width === pad.clientWidth * 2) return;
+  pad.width = pad.clientWidth * 2; pad.height = pad.clientHeight * 2;
+  inked = false; pending = null;
+}
+function wipe() { ctx.clearRect(0, 0, pad.width, pad.height); inked = false; }
+const at = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
+let last = null, length = 0;
+pad.addEventListener("pointerdown", e => { pad.setPointerCapture(e.pointerId); last = at(e); length = 0; });
+pad.addEventListener("pointermove", e => {
+  if (!last) return;
+  const p = at(e);
+  ctx.strokeStyle = "#0b1f45"; ctx.lineWidth = 5; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke();
+  length += Math.hypot(p[0] - last[0], p[1] - last[1]);
+  if (length > 40) inked = true;
+  last = p;
+});
+for (const n of ["pointerup", "pointercancel"]) pad.addEventListener(n, () => { last = null; });
+$("clear").onclick = wipe;
+$("typed").onclick = () => {
+  const n = $("name").value.trim();
+  if (n.length < 3) { say("Type your full legal name first."); $("name").focus(); return; }
+  wipe();
+  let s = 110;
+  do { ctx.font = `italic ${s}px "Brush Script MT","Segoe Script",cursive`; s -= 4; } while (s > 20 && ctx.measureText(n).width > pad.width - 60);
+  ctx.fillStyle = "#0b1f45"; ctx.textBaseline = "middle"; ctx.fillText(n, 30, pad.height / 2);
+  inked = true; say("");
+};
+addEventListener("resize", sizePad);
+
+const problems = {
+  "auth/email-already-in-use": "That email already has an account. Close this window, open it again and log in.",
+  "auth/invalid-credential": "That email and password don’t match an account.",
+  "auth/wrong-password": "That email and password don’t match an account.",
+  "auth/user-not-found": "That email and password don’t match an account.",
+  "auth/weak-password": "Please choose a stronger password.",
+  "auth/invalid-email": "Please check the email address.",
+  "auth/too-many-requests": "Too many tries. Please wait a few minutes.",
+  "test/no-email": "Reset emails don’t work in test mode. Sign up again with a different email.",
+  "auth/network-request-failed": "Couldn’t connect. Check your internet and try again."
+};
+const explain = e => { console.error(e); return problems[e.code] || "Something went wrong. Please try again."; };
+async function run(job) {
+  if (busy) return;
+  busy = true; say("Working…", true);
+  const buttons = [...box.querySelectorAll(".body button")];
+  buttons.forEach(b => b.disabled = true);
+  try { await job(); } catch (e) { say(explain(e)); }
+  buttons.forEach(b => b.disabled = false);
+  busy = false;
+}
+
+async function load() {
+  const d = await fb.getDoc(fb.doc(fb.db, "agreements", user.uid));
+  record = d.exists() ? d.data() : null;
+  header();
+}
+async function save() {
+  await fb.setDoc(fb.doc(fb.db, "agreements", user.uid), { ...pending, email: user.email, signedAt: fb.serverTimestamp() });
+  pending = null;
+  await load();
+}
+function header() {
+  $("open").textContent = user ? "My account" : "Log in or sign up";
+  if (!record) return;
+  $("a-name").textContent = record.name; $("a-email").textContent = record.email;
+  $("a-date").textContent = "Agreement signed " + record.signedAt.toDate().toLocaleString();
+  $("a-sig").src = record.signature;
+}
+
+$("open").onclick = () => { box.showModal(); home(); };
+$("close").onclick = () => box.close();
+$("go-sign").onclick = () => show("sign");
+$("back").onclick = () => show("sign");
+$("terms").textContent = TERMS;
+
+$("sign").onsubmit = e => {
+  e.preventDefault();
+  const name = $("name").value.trim();
+  if (name.length < 3) return say("Please enter your full legal name.");
+  if (!inked) return say("Please sign in the signature box.");
+  pending = { name, version: VERSION, text: TERMS, agreed: true, signature: pad.toDataURL("image/png") };
+  if (user) run(async () => { await save(); home(); }); else show("create");
+};
+$("create").onsubmit = e => {
+  e.preventDefault();
+  if (!pending) return show("sign");
+  run(async () => {
+    user = (await fb.createUserWithEmailAndPassword(fb.auth, $("c-email").value.trim(), $("c-pass").value)).user;
+    header(); $("create").reset();
+    try { await save(); } catch (err) { console.error(err); show("sign"); return say("Your login was created, but the agreement didn’t save. Please press “Sign and continue” again."); }
+    home(); say("Your account is ready.", true);
+  });
+};
+$("login").onsubmit = e => {
+  e.preventDefault();
+  run(async () => {
+    user = (await fb.signInWithEmailAndPassword(fb.auth, $("l-email").value.trim(), $("l-pass").value)).user;
+    $("login").reset(); await load(); home();
+  });
+};
+$("forgot").onclick = () => {
+  if (!$("l-email").reportValidity()) return;
+  run(async () => { await fb.sendPasswordResetEmail(fb.auth, $("l-email").value.trim()); say("If that email has an account, a reset link is on its way.", true); });
+};
+document.querySelectorAll(".logout").forEach(b => b.onclick = () => run(async () => {
+  await fb.signOut(fb.auth);
+  user = record = pending = null; $("sign").reset(); wipe(); header(); home();
+}));
+$("copy").onclick = () => {
+  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const page = `<!DOCTYPE html><meta charset="utf-8"><title>Signed Dogs 901 agreement</title><body style="max-width:720px;margin:40px auto;padding:0 20px;font:16px/1.5 Arial"><div style="white-space:pre-wrap">${esc(record.text)}</div><p>☑ I understand this contract to its fullest extent, and I agree that I am over the age of 18.</p><p><b>${esc(record.name)}</b><br>${esc(record.email)}<br>Signed ${esc(record.signedAt.toDate().toString())}<br>Agreement version ${esc(record.version)}</p><img alt="Signature" style="max-width:100%" src="${esc(record.signature)}">`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([page], { type: "text/html" })); a.download = "dogs-901-agreement.html"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
+/* Test mode: stands in for Firebase and keeps everything in this browser. */
+function testKit() {
+  const KEY = "dogs901-test";
+  const read = () => JSON.parse(localStorage.getItem(KEY) || '{"users":{},"now":null}');
+  const write = d => localStorage.setItem(KEY, JSON.stringify(d));
+  const fail = code => { throw Object.assign(new Error(code), { code }); };
+  const hash = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].join();
+  const as = email => ({ user: { uid: email, email } });
+  const now = read().now;
+  return {
+    auth: { currentUser: now ? as(now).user : null }, db: null,
+    async createUserWithEmailAndPassword(_, e, p) {
+      e = e.toLowerCase(); const d = read();
+      if (Object.hasOwn(d.users, e)) fail("auth/email-already-in-use");
+      d.users[e] = { hash: await hash(e + p), record: null }; d.now = e; write(d); return as(e);
+    },
+    async signInWithEmailAndPassword(_, e, p) {
+      e = e.toLowerCase(); const d = read();
+      if (!Object.hasOwn(d.users, e) || d.users[e].hash !== await hash(e + p)) fail("auth/invalid-credential");
+      d.now = e; write(d); return as(e);
+    },
+    async sendPasswordResetEmail() { fail("test/no-email"); },
+    async signOut() { const d = read(); d.now = null; write(d); },
+    doc: (_, __, uid) => uid,
+    serverTimestamp: () => Date.now(),
+    async setDoc(uid, data) { const d = read(); d.users[uid].record = data; write(d); },
+    async getDoc(uid) {
+      const x = read().users[uid]?.record;
+      return { exists: () => !!x, data: () => ({ ...x, signedAt: { toDate: () => new Date(x.signedAt) } }) };
+    }
+  };
+}
+
+if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+  try {
+    fb = testKit(); user = fb.auth.currentUser;
+    if (user) await load();
+    header(); $("test").hidden = false;
+  } catch (e) { console.error(e); fb = null; user = null; header(); }
+} else {
+  $("open").disabled = true;
+  try {
+    const cdn = "https://www.gstatic.com/firebasejs/10.14.1/firebase-";
+    const [app, auth, store] = await Promise.all(["app", "auth", "firestore-lite"].map(m => import(cdn + m + ".js")));
+    const a = app.initializeApp(firebaseConfig);
+    const kit = { ...auth, ...store, auth: auth.getAuth(a), db: store.getFirestore(a) };
+    await kit.auth.authStateReady();
+    fb = kit; user = fb.auth.currentUser;
+    if (user) await load();
+    header();
+  } catch (e) {
+    console.error(e);
+    // A signed-in person whose record can't be read must not be asked to sign again.
+    fb = null; user = null; header();
+    $("v-soon").querySelector("p").textContent = "We couldn’t connect to accounts. Please refresh and try again.";
+  }
+  $("open").disabled = false;
+}
+</script>
+</body>
 </html>
