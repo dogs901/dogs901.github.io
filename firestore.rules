@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isMe(uid) { return request.auth != null && request.auth.uid == uid; }
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function text(v, low, high) { return v is string && v.size() >= low && v.size() <= high; }
+
+    // Customer profiles
+    match /users/{uid} {
+      allow get: if isMe(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['name', 'email', 'createdAt'])
+        && text(request.resource.data.name, 1, 100)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time;
+    }
+
+    // Signed contracts: signed once, never changed or deleted
+    match /agreements/{uid} {
+      allow get: if isMe(uid) || isAdmin();
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['name', 'version', 'text', 'agreed', 'signature', 'email', 'signedAt'])
+        && request.resource.data.agreed == true
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.signedAt == request.time
+        && text(request.resource.data.name, 3, 100)
+        && text(request.resource.data.version, 1, 20)
+        && text(request.resource.data.text, 1000, 20000)
+        && text(request.resource.data.signature, 100, 500000)
+        && request.resource.data.signature.matches('data:image/png;base64,[A-Za-z0-9+/=]+');
+    }
+
+    // Admins: the first is added by hand in the Firebase console, the rest by an admin
+    match /admins/{uid} {
+      allow get: if isMe(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && request.resource.data.keys().hasOnly(['name', 'email', 'addedAt']);
+      allow delete: if isAdmin() && !isMe(uid);
+    }
+
+    // One conversation per customer, shared with the admins
+    match /threads/{uid} {
+      allow get: if isMe(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if ((isMe(uid) && request.resource.data.waiting == true)
+          || (isAdmin() && request.resource.data.waiting == false))
+        && request.resource.data.keys().hasOnly(['last', 'at', 'waiting'])
+        && text(request.resource.data.last, 1, 100)
+        && request.resource.data.at == request.time;
+
+      match /messages/{id} {
+        allow read: if isMe(uid) || isAdmin();
+        allow create: if ((isMe(uid) && request.resource.data.admin == false)
+            || (isAdmin() && request.resource.data.admin == true))
+          && request.resource.data.keys().hasOnly(['from', 'name', 'admin', 'text', 'at'])
+          && request.resource.data.from == request.auth.uid
+          && text(request.resource.data.name, 1, 100)
+          && text(request.resource.data.text, 1, 2000)
+          && request.resource.data.at == request.time
+          && getAfter(/databases/$(database)/documents/threads/$(uid)).data.at == request.time;
+      }
+    }
+  }
+}

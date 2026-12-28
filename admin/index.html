@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dogs 901 admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../site.css">
+<style>
+body{display:block;background:#e8effb}
+header{justify-content:space-between;align-items:center;gap:12px;background:#0b3d91;border-bottom:4px solid #f47a1f;color:#fff}
+main{display:block;max-width:820px;margin:0 auto;padding:24px 16px 60px}
+section{padding:20px;border-radius:14px;background:#fff}
+header h1{font-size:26px;text-align:left}
+ul{list-style:none;margin:0;padding:0}li button{width:100%;margin:0 0 8px;text-align:left}
+li small{display:block;font-weight:400;overflow-wrap:anywhere}li mark{padding:1px 8px;border-radius:99px;background:#f47a1f;color:#13233f;font-size:13px}
+code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><h1>Dogs 901 admin</h1><button id="logout" type="button" hidden>Log out</button></header>
+<main>
+<section id="v-wait"><p id="wait">Loading…</p></section>
+
+<section id="v-login" hidden><h2 style="margin-bottom:16px">Admin log in</h2><form id="login">
+<label>Email<input id="l-email" type="email" autocomplete="username" required></label>
+<label>Password<input id="l-pass" type="password" autocomplete="current-password" required></label>
+<div class="row"><button>Log in</button><button class="plain" type="button" id="forgot">Forgot password</button></div></form>
+<p style="margin-top:24px">No account yet? <a href="../">Create one on the main page</a>, then come back here.</p></section>
+
+<section id="v-none" hidden><h3>This account isn’t an admin</h3>
+<p>Ask a Dogs 901 admin to add you from your customer profile.</p>
+<p>Setting up the first admin? This is your account ID:<br><code id="uid"></code></p></section>
+
+<section id="v-verify" hidden><h3>Confirm your email</h3>
+<p>Admins can see customer contracts, so we need to confirm that <strong id="v-email"></strong> is yours. Send the email, click the link in it, then come back here.</p>
+<div class="row"><button id="mail" type="button">Send the email</button><button class="plain" id="done" type="button">I clicked the link</button></div></section>
+
+<section id="v-list" hidden><h2 style="margin-bottom:16px">Customers</h2>
+<label>Search by name or email<input id="search" type="search" autocomplete="off"></label>
+<p id="count"></p><ul id="people"></ul></section>
+
+<section id="v-person" hidden><p><button class="plain" id="back" type="button">Back to customers</button></p>
+<h2 id="p-name"></h2><p><span id="p-email"></span><br><span id="p-since"></span></p>
+<div class="card"><h3>Signed contract</h3><p id="p-state"></p><div id="contract" hidden>
+<p class="warn" id="differs" hidden>The wording in this contract doesn’t match the agreement on the website. Read it carefully.</p>
+<div class="terms full" id="p-text" tabindex="0" role="region" aria-label="Signed contract"></div>
+<img class="signed" id="p-sig" alt="Customer’s signature"><div class="row"><button class="plain" id="copy" type="button">Download contract</button></div></div></div>
+<div class="card"><h3>Messages</h3>
+<div class="chat" id="chat" tabindex="0" role="log" aria-label="Messages"></div>
+<form id="send"><label>New message<textarea id="text" rows="2" maxlength="2000" required></textarea></label><button class="keep">Send</button></form></div>
+<div class="card"><h3>Admin access</h3><p id="p-admin"></p><button class="plain" id="role" type="button"></button></div></section>
+
+<p class="msg" id="msg" role="status"></p>
+</main>
+
+<script type="module">
+import { $, connect, runner, when, safeSignature, downloadAgreement, openChat, TERMS, VERSION } from "../common.js";
+
+let fb = null, user = null, myName = "", people = [], threads = {}, admins = {}, person = null, record = null, stopChat = null, stops = [];
+
+const say = (t, ok) => { $("msg").textContent = t || ""; $("msg").classList.toggle("ok", !!ok); };
+const run = runner(document.body, say);
+function show(v) {
+  for (const k of ["wait", "login", "none", "verify", "list", "person"]) $("v-" + k).hidden = k !== v;
+  $("logout").hidden = !user;
+  say(""); scrollTo(0, 0);
+}
+const ref = (...path) => fb.doc(fb.db, ...path);
+
+async function enter() {
+  if (!user) return show("login");
+  const mine = await fb.getDoc(ref("admins", user.uid));
+  if (!mine.exists()) { $("uid").textContent = user.uid; return show("none"); }
+  if (!user.emailVerified) { $("v-email").textContent = user.email; return show("verify"); }
+  await user.getIdToken(true); // so the database sees that the email is confirmed
+  myName = (mine.data().name || user.displayName || "Admin").slice(0, 100);
+  leave();
+  const failed = e => { console.error(e); say("Customers couldn’t load. Please refresh and try again."); };
+  const watch = (name, use) => stops.push(fb.onSnapshot(fb.collection(fb.db, name), s => { use(s.docs); draw(); }, failed));
+  watch("users", d => people = d.map(x => ({ id: x.id, ...x.data() })));
+  watch("threads", d => threads = Object.fromEntries(d.map(x => [x.id, x.data()])));
+  watch("admins", d => admins = Object.fromEntries(d.map(x => [x.id, x.data()])));
+  show("list");
+}
+function leave() { stops.forEach(f => f()); stops = []; stopChat?.(); stopChat = null; people = []; threads = {}; admins = {}; person = record = null; $("people").replaceChildren(); $("search").value = ""; }
+
+function draw() {
+  const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = people.filter(p => words.every(w => (p.name + " " + p.email).toLowerCase().includes(w)))
+    .sort((a, b) => !!threads[b.id]?.waiting - !!threads[a.id]?.waiting || a.name.localeCompare(b.name));
+  $("count").textContent = found.length === 1 ? "1 customer" : found.length + " customers";
+  $("people").replaceChildren(...found.map(p => {
+    const li = document.createElement("li"), b = document.createElement("button"), s = document.createElement("small");
+    b.type = "button"; b.className = "plain"; b.append(p.name + " ");
+    if (threads[p.id]?.waiting) { const m = document.createElement("mark"); m.textContent = "Needs reply"; b.append(m); }
+    s.textContent = p.email; b.append(s);
+    b.onclick = () => run(() => open(p));
+    li.append(b); return li;
+  }));
+  if (person) role();
+}
+$("search").oninput = draw;
+
+function role() {
+  const is = !!admins[person.id], self = person.id === user.uid;
+  $("p-admin").textContent = self ? "This is your own account." : is ? "This person is an admin and can see every customer’s contract and messages." : "Admins can see every customer’s contract and messages.";
+  $("role").hidden = self; $("role").textContent = is ? "Remove admin access" : "Make this person an admin";
+}
+async function open(p) {
+  person = p; record = null;
+  $("p-name").textContent = p.name; $("p-email").textContent = p.email; $("p-since").textContent = "Customer since " + when(p.createdAt);
+  $("contract").hidden = true; $("p-state").textContent = "Loading…";
+  role(); show("person");
+  stopChat?.();
+  stopChat = openChat(fb, { uid: p.id, me: user.uid, name: myName, admin: true, box: $("chat"), form: $("send"), input: $("text"), say });
+  const d = await fb.getDoc(ref("agreements", p.id));
+  if (!d.exists()) { $("p-state").textContent = "Not signed yet."; return; }
+  record = d.data();
+  $("p-state").textContent = "Signed by " + record.name + " (" + record.email + ") on " + when(record.signedAt) + ". Version " + record.version + ".";
+  $("p-text").textContent = record.text; $("p-sig").src = safeSignature(record.signature);
+  $("differs").hidden = record.version !== VERSION || record.text === TERMS;
+  $("contract").hidden = false;
+}
+$("copy").onclick = () => downloadAgreement(record);
+$("back").onclick = () => { stopChat?.(); stopChat = null; person = null; show("list"); };
+$("role").onclick = () => {
+  const p = person, is = !!admins[p.id];
+  if (!confirm(is ? `Remove admin access from ${p.name} (${p.email})?` : `Let ${p.name} (${p.email}) see every customer’s contract and messages?`)) return;
+  run(async () => {
+    if (is) await fb.deleteDoc(ref("admins", p.id));
+    else await fb.setDoc(ref("admins", p.id), { name: p.name, email: p.email, addedAt: fb.serverTimestamp() });
+    say(is ? "Admin access removed." : "Added. They can now log in at this page.", true); return "said";
+  });
+};
+
+$("login").onsubmit = e => {
+  e.preventDefault();
+  run(async () => {
+    user = (await fb.signInWithEmailAndPassword(fb.auth, $("l-email").value.trim(), $("l-pass").value)).user;
+    $("login").reset(); await enter();
+  });
+};
+$("forgot").onclick = () => {
+  if (!$("l-email").reportValidity()) return;
+  run(async () => { await fb.sendPasswordResetEmail(fb.auth, $("l-email").value.trim()); say("If that email has an account, a reset link is on its way.", true); return "said"; });
+};
+$("mail").onclick = () => run(async () => { await fb.sendEmailVerification(user); say("Sent. Check your inbox and spam folder.", true); return "said"; });
+$("done").onclick = () => run(async () => {
+  await user.reload();
+  if (!user.emailVerified) { say("That email isn’t confirmed yet. Click the link in the email first."); return "said"; }
+  await enter();
+});
+$("logout").onclick = () => run(async () => { leave(); await fb.signOut(fb.auth); user = null; show("login"); });
+
+try { fb = await connect(); user = fb.auth.currentUser; await enter(); }
+catch (e) { console.error(e); $("wait").textContent = "We couldn’t load the admin page. Please refresh and try again."; show("wait"); }
+</script>
+</body>
+</html>
